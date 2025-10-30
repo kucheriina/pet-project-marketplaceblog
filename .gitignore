@@ -1,0 +1,35 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environment
+.env.test
+.env
+.venv/
+
+# PyCharm
+.idea/
+
+# VS Code
+.vscode/
+
+# MyPy
+.mypy_cache/
+.dmypy.json
+
+# pytest
+.cache/
+
+# Logs
+*.log
+
+# Images and data (optional)
+*.png
+*.jpg
+*.jpeg
+*.csv
+
+# OS files
+.DS_Store
+Thumbs.db

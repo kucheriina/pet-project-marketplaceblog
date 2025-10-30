@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Copy example env files
+        run: |
+          cp .env.example .env
+          cp .env.test.example .env.test
+
+      - name: Build services
+        run: docker compose --profile test build
+
+      - name: Run migrations and tests
+        run: docker compose --profile test run --rm test
+
+      - name: Shutdown and clean up
+        run: docker compose --profile test down --volumes --remove-orphans

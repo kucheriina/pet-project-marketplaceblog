@@ -1,0 +1,168 @@
+services:
+  db:
+    profiles:
+      - prod
+    image: postgres:15
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  web:
+    profiles:
+      - prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    working_dir: /usr/src/app/src
+    command: >
+      /bin/sh -c "
+        cd .. &&
+        alembic upgrade head &&
+        cd src &&
+        uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/usr/src/app
+    depends_on:
+      - db
+    environment:
+      ENV_FILE: .env
+
+  minio:
+    profiles:
+      - prod
+    image: minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    env_file: .env
+    command: server /data --console-address ":9001"
+
+  redis:
+    profiles:
+      - prod
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  celery_worker:
+    profiles:
+      - prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /usr/src/app/src
+    command: poetry run celery -A app.tasks.celery_app.celery_app worker --loglevel=info
+    volumes:
+      - .:/usr/src/app
+    depends_on:
+      - redis
+      - db
+    env_file:
+      - .env
+
+  migrate:
+    profiles:
+      - prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - .:/usr/src/app
+    command: alembic upgrade head
+    working_dir: /usr/src/app
+    depends_on:
+      - db
+    environment:
+      PYTHONPATH: /usr/src/app/src
+    env_file: .env
+
+### TEST SERVICES BELOW
+
+  migrate_test:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    volumes:
+      - .:/usr/src/app
+    command: alembic upgrade head
+    working_dir: /usr/src/app
+    depends_on:
+      - db_test
+    environment:
+      PYTHONPATH: /usr/src/app/src
+    env_file: .env.test
+
+  db_test:
+    profiles:
+      - test
+    image: postgres:15
+    env_file: .env.test
+    ports:
+      - "55432:5432"
+
+  redis_test:
+    profiles:
+      - test
+    image: redis:7
+    ports:
+      - "56379:6379"
+
+  minio_test:
+    profiles:
+      - test
+    container_name: minio
+    image: minio/minio
+    ports:
+      - "59000:9000"
+      - "59001:9001"
+    env_file: .env.test
+    environment:
+      MINIO_DOMAIN: ""
+    command: server /data --console-address ":9001"
+
+  celery_test:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    working_dir: /usr/src/app/src
+    command: poetry run celery -A app.tasks.celery_app.celery_app worker --loglevel=info
+    volumes:
+      - .:/usr/src/app
+    depends_on:
+      - redis_test
+      - db_test
+    env_file:
+      - .env.test
+
+  test:
+    profiles:
+      - test
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    command: poetry run pytest
+    depends_on:
+      - db_test
+      - redis_test
+      - minio_test
+      - migrate_test
+    env_file: .env.test
+    volumes:
+      - .:/usr/src/app
+    environment:
+      TESTING: "1"
+      PYTHONPATH: /usr/src/app/src
+
+volumes:
+  postgres_data:
